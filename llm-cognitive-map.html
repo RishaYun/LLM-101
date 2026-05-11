@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM 101 — 面向 Agent 应用的底层心智模型</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet">
+<style>
+/* ════ TOKENS ════ */
+:root {
+  --bg: #FDFBF7;
+  --bg2: #F6F3ED;
+  --card: #FFFFFF;
+  --text: #2C2C2C;
+  --text2: #5A5A5A;
+  --text3: #9A9A9A;
+  --accent: #B85C3A;
+  --accent-light: #E8D5CA;
+  --green: #3A7D6A;
+  --purple: #6B5CA5;
+  --rule: #E5E1DA;
+  --code-bg: #F0EDE6;
+  --serif: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
+  --sans: 'Source Sans 3', 'LXGW WenKai', -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', Menlo, monospace;
+  --r: 6px;
+  --nav-bg: rgba(253,251,247,.9);
+}
+[data-theme="dark"] {
+  --bg: #191919;
+  --bg2: #222;
+  --card: #252525;
+  --text: #D8D8D8;
+  --text2: #A0A0A0;
+  --text3: #666;
+  --accent: #D4896A;
+  --accent-light: #3D3028;
+  --green: #6CC4A8;
+  --purple: #A593E0;
+  --rule: #333;
+  --code-bg: #2A2A2A;
+  --nav-bg: rgba(25,25,25,.9);
+}
+
+/* ════ RESET ════ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 400 1.15rem/1.85 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background .35s, color .35s;
+}
+
+/* ════ HERO ════ */
+.hero {
+  max-width: 780px; margin: 0 auto;
+  padding: 12vh 1.5rem 6rem;
+}
+.hero-eyebrow {
+  font: 500 .75rem/.9 var(--mono);
+  letter-spacing: .2em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 1.2rem;
+}
+.hero h1 {
+  font: 800 2.8rem/1.15 var(--serif);
+  letter-spacing: -.025em;
+  margin-bottom: 1.6rem;
+}
+@media (min-width:640px) { .hero h1 { font-size: 3.6rem; } }
+.hero h1 em { font-style: italic; font-weight: 800; }
+.hero-sub {
+  font-size: 1.12rem; line-height: 1.75;
+  color: var(--text2); max-width: 540px;
+}
+.hero-meta {
+  margin-top: 2.5rem; padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  font-size: .82rem; color: var(--text3);
+}
+
+/* ════ NAV ════ */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--nav-bg);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--rule);
+  transition: background .35s;
+}
+.nav-inner {
+  max-width: 820px; margin: 0 auto;
+  display: flex; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.nav-inner::-webkit-scrollbar { display: none; }
+.nav a {
+  flex-shrink: 0; padding: .8rem 1rem;
+  font: 600 .78rem/1 var(--sans);
+  color: var(--text3); text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: color .2s, border-color .2s;
+  white-space: nowrap;
+}
+.nav a:hover { color: var(--text); }
+.nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ════ LAYOUT ════ */
+.wrap { max-width: 780px; margin: 0 auto; padding: 0 1.5rem; }
+
+/* ════ CHAPTER ════ */
+.ch { padding: 4rem 0 2rem; }
+.ch + .ch { border-top: 1px solid var(--rule); }
+.ch-num {
+  font: 500 .72rem/1 var(--mono);
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: .25rem;
+}
+.ch h2 {
+  font: 700 1.9rem/1.2 var(--serif);
+  letter-spacing: -.015em;
+  margin-bottom: .4rem;
+}
+@media (min-width:640px) { .ch h2 { font-size: 2.2rem; } }
+.ch .lead { font-size: 1rem; color: var(--text2); margin-bottom: 2rem; }
+
+/* ════ TYPOGRAPHY ════ */
+p { margin-bottom: 1.1rem; }
+strong { font-weight: 400; color: var(--accent); }
+em { font-style: italic; }
+.hero h1 em { color: var(--purple); }
+code {
+  font: 500 .84em/1 var(--mono);
+  background: var(--code-bg);
+  padding: .12em .38em; border-radius: 3px;
+  color: var(--green);
+}
+.sh {
+  font: 700 1.35rem/1.3 var(--serif);
+  margin: 2.2rem 0 .7rem;
+  padding-bottom: .35rem;
+  border-bottom: 2px solid var(--accent);
+  display: inline-block;
+}
+.sh.g { border-color: var(--green); }
+.sh.p { border-color: var(--purple); }
+
+/* ════ EXPANDABLE CARD ════ */
+.ex {
+  background: var(--card); border: 1px solid var(--rule);
+  border-radius: var(--r); margin-bottom: .6rem;
+  transition: border-color .2s;
+}
+.ex:hover { border-color: var(--accent-light); }
+.ex-h {
+  display: flex; align-items: baseline; gap: .6rem;
+  padding: .85rem 1rem; cursor: pointer; user-select: none;
+}
+.ex-h .n {
+  font: 700 .78rem/1 var(--serif);
+  color: var(--accent); flex-shrink: 0; min-width: 1.4em;
+}
+.ex-h h3 { font: 600 .92rem/1.4 var(--sans); flex: 1; }
+.ex-h .t {
+  font-size: .9rem; color: var(--text3);
+  transition: transform .3s;
+}
+.ex.open .t { transform: rotate(45deg); }
+.ex-b { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+.ex.open .ex-b { max-height: 4000px; }
+.ex-c {
+  padding: .2rem 1rem 1rem 2.6rem;
+  font-size: .92rem; color: var(--text2); line-height: 1.8;
+}
+.ex-c p { margin-bottom: .6rem; }
+.ex-c p:last-child { margin-bottom: 0; }
+
+/* ════ NOTE (insight) ════ */
+.note {
+  border-left: 3px solid var(--green);
+  padding: .85rem 1.1rem; margin: 1.4rem 0;
+  background: var(--bg2); border-radius: 0 var(--r) var(--r) 0;
+  font-size: .92rem;
+}
+.note.r { border-left-color: var(--accent); }
+.note.p { border-left-color: var(--purple); }
+.note-l {
+  font: 500 .67rem/1 var(--mono);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--green); margin-bottom: .35rem;
+}
+.note.r .note-l { color: var(--accent); }
+.note.p .note-l { color: var(--purple); }
+
+/* ════ FAQ ════ */
+.fq {
+  margin: .8rem 0; border: 1px solid var(--rule);
+  border-radius: var(--r); background: var(--card);
+  overflow: hidden; transition: border-color .2s;
+}
+.fq:hover { border-color: var(--accent-light); }
+.fq-q {
+  display: flex; align-items: baseline; gap: .5rem;
+  padding: .85rem 1rem; cursor: pointer; user-select: none;
+  font: 600 .9rem/1.45 var(--sans); color: var(--text);
+}
+.fq-q::before {
+  content: 'Q'; font: 700 .7rem/1 var(--serif);
+  color: #fff; background: var(--accent);
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; position: relative; top: .08em;
+}
+.fq-q .arr {
+  margin-left: auto; font-size: .85rem; color: var(--text3);
+  transition: transform .3s; flex-shrink: 0;
+}
+.fq.open .arr { transform: rotate(45deg); }
+.fq-a {
+  max-height: 0; overflow: hidden;
+  transition: max-height .4s ease;
+}
+.fq.open .fq-a { max-height: 4000px; }
+.fq-ai {
+  padding: 0 1rem .9rem 2.6rem;
+  font-size: .9rem; color: var(--text2); line-height: 1.8;
+}
+.fq-ai p { margin-bottom: .55rem; }
+.fq-ai p:last-child { margin-bottom: 0; }
+
+/* ════ KNOWLEDGE MAP ════ */
+.km { padding: 3.5rem 0; }
+.km-box {
+  background: var(--bg2); border-radius: var(--r);
+  padding: 2.5rem 2rem; margin-top: 1.5rem;
+}
+.km-root {
+  text-align: center; font: 800 1.15rem/1.3 var(--serif);
+  color: var(--accent); margin-bottom: 2rem;
+  padding-bottom: 1rem; border-bottom: 1px solid var(--rule);
+}
+.km-row {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 2rem; margin-bottom: 2rem;
+}
+@media (max-width: 640px) { .km-row { grid-template-columns: 1fr; gap: 1.5rem; } }
+.km-col h4 {
+  font: 700 .82rem/1.3 var(--sans);
+  text-transform: uppercase; letter-spacing: .08em;
+  margin-bottom: .6rem; padding-bottom: .4rem;
+  border-bottom: 2px solid var(--rule);
+}
+.km-col:nth-child(1) h4 { color: var(--purple); border-color: var(--purple); }
+.km-col:nth-child(2) h4 { color: var(--green); border-color: var(--green); }
+.km-col:nth-child(3) h4 { color: var(--accent); border-color: var(--accent); }
+.km-col li {
+  font-size: .85rem; color: var(--text2);
+  padding: .3rem 0; list-style: none;
+  border-bottom: 1px solid var(--rule);
+}
+.km-col li:last-child { border-bottom: none; }
+.km-mid {
+  text-align: center; padding: 1.2rem 0; margin-bottom: 1.5rem;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
+.km-mid p {
+  font: 700 1.05rem/1.4 var(--serif); color: var(--green);
+  margin-bottom: .2rem;
+}
+.km-mid small { font-size: .82rem; color: var(--text3); }
+.km-apps {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 640px) { .km-apps { grid-template-columns: 1fr; } }
+.km-apps div {
+  font-size: .85rem; color: var(--text2);
+  text-align: center; padding: .6rem;
+  border: 1px solid var(--rule); border-radius: var(--r);
+}
+.km-end {
+  text-align: center; font: 700 1rem/1.4 var(--serif);
+  color: var(--accent); padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+/* ════ PAPER LINK ════ */
+.pap {
+  display: block; padding: .7rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none; color: var(--text);
+  transition: color .2s;
+}
+.pap:last-child { border-bottom: none; }
+.pap:hover { color: var(--accent); }
+.pap .pt { font: 600 .88rem/1.4 var(--sans); }
+.pap .pm { font-size: .78rem; color: var(--text3); }
+
+/* ════ THEME TOGGLE ════ */
+.tt {
+  position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 200;
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--card); border: 1px solid var(--rule);
+  font-size: .9rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color .3s;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+.tt:hover { border-color: var(--accent); }
+
+/* ════ FOOTER ════ */
+.ft {
+  border-top: 1px solid var(--rule);
+  padding: 2.5rem 0; text-align: center;
+  font-size: .8rem; color: var(--text3);
+}
+.ft p + p { margin-top: .3rem; }
+</style>
+</head>
+<body>
+
+<!-- ═══════ HERO ═══════ -->
+<header class="hero">
+  <div class="hero-eyebrow">LLM 101</div>
+  <h1>LLM 认知特性：<br>面向 agent 应用的<br><em>底层心智模型</em></h1>
+  <p class="hero-sub">从"预测下一个 token"这一个根命题出发，推导出你设计 prompt、编写 SKILL.md、架构 agent 所需的全部底层认知。</p>
+  <div class="hero-meta">基于与 Claude 的深度学习对话整理 · 2025</div>
+</header>
+
+<!-- ═══════ NAV ═══════ -->
+<nav class="nav"><div class="nav-inner">
+  <a href="#c1">一 · Next Token</a>
+  <a href="#c2">二 · Tokenization</a>
+  <a href="#c3">三 · Attention</a>
+  <a href="#c4">四 · 训练过程</a>
+  <a href="#c5">五 · ICL</a>
+  <a href="#map">知识地图</a>
+  <a href="#sk">Skill 实战</a>
+</div></nav>
+
+<!-- ═══════ CONTENT ═══════ -->
+<main class="wrap">
+
+<!-- ── CH1 ── -->
+<section class="ch" id="c1">
+<div class="ch-num">Chapter 01</div>
+<h2>LLM 只做一件事：预测下一个 token</h2>
+<p class="lead">理解这一点，就理解了 LLM 所有行为的根源。</p>
+
+<p>假设你输入"今天天气真"，LLM 做的事情是：<strong>计算在"今天天气真"之后，每一个可能的下一个 token 出现的概率，然后从中选一个。</strong>"好"的概率 35%、"不错"的概率 20%、"热"的概率 12%……几万个 token 各有一个概率值。选完之后，"今天天气真好"变成新输入，再算下一个 token。如此循环。这就是<strong>自回归生成（autoregressive generation）</strong>。</p>
+
+<p>从这个机制出发，可以推出三个关键推论。</p>
+
+<p><strong>第一，LLM 没有"全局规划"。</strong>它不会先想好一整段话再输出。每一步只看到"到目前为止的所有文本"，然后决定下一个 token。就像走迷宫时每到路口只能看到眼前的几条路，看不到终点。这解释了为什么 LLM 有时候"跑偏"——中途某个 token 把它带上岔路，后面就越走越远。</p>
+
+<p><strong>第二，prompt 的本质是"条件"。</strong>你给的所有输入——system prompt、对话历史、用户消息——本质上是在设定一个<strong>条件概率分布</strong>。你不是在"命令"LLM，而是告诉它"在这样的上文之后，什么下文最合理"。代码是"精确指令"，编译器严格执行；prompt 是"设定语境"，LLM 在这个语境下做最可能的推断。</p>
+
+<p><strong>第三，"生成质量"取决于你引导模型进入了哪个概率区域。</strong>当 prompt 写得像高质量技术文档，LLM 的 pattern 告诉它：这种上文之后通常跟着高质量内容。反过来，prompt 写得随意含糊，输出也会偏向随意含糊。这不是玄学，是统计条件分布的直接结果。</p>
+
+<div class="sh p">temperature：从概率到选择</div>
+
+<p>概率算出来之后怎么选？由 <strong>temperature</strong> 参数控制。temperature = 0 时永远选概率最高的 token，输出完全确定。temperature 升高时，低概率 token 也有机会被选中，输出更多样但更不可控。同一个 prompt 跑多次结果不同——不是 LLM"想法"变了，而是在同一个概率分布上做了不同的随机采样。对 agent 设计来说，理解用户意图、决定调哪个工具的环节应该用低 temperature（要确定性），生成推荐理由、写对话回复的环节可以适当高一些（要自然感）。</p>
+
+<div class="sh g">它"理解"吗？——模式匹配与条件生成引擎</div>
+
+<p>从机制上说，LLM 做的是纯粹的统计计算。它没有人类意义上的"理解""意图""目标"。但当规模足够大（几千亿参数、几万亿 token 的训练数据），行为<em>看起来非常像</em>理解。正确的心智模型是：<strong>它是一个极其强大的模式匹配和条件生成引擎。</strong>"模式匹配"在输入侧——在参数中寻找当前输入匹配哪些训练中见过的 pattern。"条件生成"在输出侧——以输入为条件，一个 token 一个 token 地产出后续内容。在训练数据覆盖好的模式空间里，它表现得像"理解"了；在超出训练分布的地方，它会很自信地犯错——因为它不知道自己不知道。</p>
+
+<p>所以 prompt 设计的核心不是"怎么让 LLM 理解你"，而是<strong>"怎么把问题转化为 LLM 训练分布中已经存在的模式"</strong>。</p>
+
+<div class="sh">FAQ</div>
+
+<div class="fq"><div class="fq-q">它怎么知道该停止生成？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>训练数据中每段文本末尾都有 <code>&lt;EOS&gt;</code> token。当上文"像完整的回答"时，其概率自然上升。此外 <code>max_tokens</code> 做工程兜底。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">pattern 到底是什么？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>LLM 学到的是<strong>文本中的统计共现结构</strong>。底层："中华人民"→"共和国"。中层：<code>##</code> 标题后跟结构化段落。高层："你是资深产品经理，请分析……"→ 高质量分析。<strong>pattern 就是概率分布的来源。</strong>模型的几千亿参数编码的就是这些 pattern，每次预测时在上文中识别匹配哪些，然后据此给出概率分布。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">agent 架构中能否对不同环节设不同 temperature？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>一次调用走完 ReAct 循环则共用 temperature。替代方式：<strong>拆调用</strong>（决定 action 用 0，生成回复用 0.7）；或<strong>用 prompt 控制确定性</strong>（严格格式约束让分布本身很"尖锐"，此时 temperature 差异影响很小）。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">闭源模型训练数据不可知，怎么补偿？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>通过行为反推分布（zero-shot 表现好 = 训练覆盖了该 pattern）。利用共性（所有主流 LLM 都大量含英文互联网、代码、学术论文）。关注模型发布方的行为特性文档——本质上在告诉你训练分布的重点区域。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">LLM 为什么能"回答问题"而不只是"续写"？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>base model 确实只会续写。是<strong>指令微调</strong>让它学会了"问句→答案"的 pattern，<strong>RLHF</strong> 让它学会了"什么回答更好"。本质还是 next token prediction，只是概率分布的形状被改变了。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">为什么不同模型在同样场景下表现差异巨大？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>最终体验 = <strong>模型能力 × 训练质量 × 产品工程</strong>。强模型 pattern 更精细。好产品在 system prompt 和对话管理上投入更多。很多"模型聪明"的表现其实是产品团队的 prompt 工程在支撑。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">给 LLM 设定角色为什么能提升输出质量？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>本质是<strong>缩小模式匹配的搜索范围</strong>。没有角色设定时所有质量层级的回答都在候选空间。加了设定后模型被引导到特定 pattern 子集。训练数据中确实存在风格-质量的相关性——人设越具体、越像真实存在的文本类型，效果越好。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">Markdown、英文关键词、结构化写法为什么在 prompt 中有效？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p><strong>Markdown</strong> 在训练数据中对应高质量文本（GitHub README、技术文档），是告诉 LLM"进入技术文档模式"的信号。<strong>英文关键词</strong>利用了英文训练数据量更大、pattern 精度更高的优势。<strong>结构化标题</strong>与"每段只讨论一个主题"高度共现，帮模型在更窄的 pattern 空间里做更准的预测。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">"指令遵循"能力是怎么获得的？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>三阶段逐步构建：预训练提供原材料（训练数据中有大量"指令→执行"文本），指令微调大幅提权遵循概率，RLHF 校准遵循质量。简单指令几乎所有模型都能遵循，复杂多约束指令只有见过足够多类似 pattern 的模型才可靠。本质是"见过太多遵循规则的文本，遵循成了最高概率输出"。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">为什么 system prompt 建议用第二人称？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>训练数据中指令文本以 "You should…" "You must…" 为主。第二人称匹配"需要遵循的指令" pattern，指令遵循概率更高。第一人称偏向"自我描述"。实践中角色设定和行为规则都用第二人称效果最好。</p></div></div></div>
+</section>
+
+<!-- ── CH2 ── -->
+<section class="ch" id="c2">
+<div class="ch-num">Chapter 02</div>
+<h2>Tokenization：LLM 的"感官系统"</h2>
+<p class="lead">LLM 看到的世界和人类看到的文本完全不同。</p>
+
+<p>人看文本是字词句。LLM 看到的是 <strong>token 序列</strong>——差异之大就像人类看彩色连续画面而蜜蜂看紫外线马赛克。token 由 <strong>BPE（Byte Pair Encoding）</strong>算法按频率统计自动切分：高频片段合并成单个 token，低频的被拆成多个。整个过程完全是统计驱动的，不涉及任何语言学知识。</p>
+
+<p>英文例子：<code>"the"</code> 极高频，是一个 token。<code>"tokenization"</code> 可能被切成 <code>"token"+"ization"</code> 两个。<code>"Meituan"</code> 更低频，可能切成三个。</p>
+
+<div class="sh">中文 vs 英文的巨大差异</div>
+
+<p>英文的 BPE 极高效——一个单词平均约 1.3 个 token。中文由于在训练数据中频率远低于英文，一个汉字通常消耗 1-2 个 token。<strong>同样语义的内容，中文消耗的 token 数约是英文的 1.5-2 倍。</strong>这意味着同样大小的 context window，中文能装的"信息量"比英文少得多。对于中文 agent 来说，context 管理的压力比英文大——需要更积极地做对话摘要、更精细地控制 skill 挂载量、更严格地筛选工具返回内容。</p>
+
+<div class="sh">token 边界影响"理解"</div>
+
+<p>LLM 的所有计算都发生在 token 层面。token 的切分方式直接影响模型的"理解"。LLM 数不清字母（<code>"strawberry"</code> 被切成 <code>"straw"+"berry"</code>，它从未在单个字母层面看过这个词）。工具名用可读英文全称效果更好（<code>get_order_detail</code> 被切成语义清晰的 token，而首字母缩写 <code>god</code> 含义完全不同）。</p>
+
+<div class="sh">context window：token 预算</div>
+
+<p>context window 是单次调用能处理的 token 总量上限，包含<strong>所有内容</strong>：system prompt + 对话历史 + 用户输入 + 模型输出，它们共享一个预算。每份 SKILL.md 都是这个预算中的固定开销——5 个 skill 同时挂载可能占掉 15K-20K token。工具返回的大段 JSON 也在消耗预算。这就是为什么 progressive disclosure 结构那么重要——不是为了美观，是为了在有限的 token 预算里把最关键的信息前置。</p>
+</section>
+
+<!-- ── CH3 ── -->
+<section class="ch" id="c3">
+<div class="ch-num">Chapter 03</div>
+<h2>Attention 机制：LLM 的"注意力"</h2>
+<p class="lead">"基于前面所有 token"不意味着平等参考每一个。</p>
+
+<div class="sh">Query-Key-Value：一个信息检索操作</div>
+
+<p>打一个直觉的比方。假设你是产品经理，要从知识库里找一条信息回答用户问题。<strong>Query</strong> 是你当前的问题——"用户想找朝阳区性价比高的川菜"。<strong>Key</strong> 是知识库里每条信息的标签——"商户 A：海淀区川菜""商户 B：朝阳区川菜人均 50"。<strong>Value</strong> 是每条信息的实际内容——商户 B 的完整详情、菜单、评价。</p>
+
+<p>attention 的过程就是：拿 Query 和每一个 Key 做匹配（算相似度），匹配度高的 Key 对应的 Value 获得更高权重，最终输出是所有 Value 的加权组合。在 LLM 中，待生成 token 形成 Query，前面所有 token 各提供 Key 和 Value。<strong>attention 本质上是一个"信息检索"操作——用当前的需求去检索上文中最相关的信息。</strong></p>
+
+<div class="sh">多头注意力与位置编码</div>
+
+<p>LLM 不是只做一次 attention，而是同时做几十到上百次（Multi-Head Attention），每次从不同"角度"来检索。有些 head 关注语法依存关系，有些关注共指关系，有些关注位置模式——语义相似度只是众多维度中的一种。结构化标题之所以有效，正是因为它同时在语义、格式、结构多个维度上给模型提供了信号。</p>
+
+<p><strong>RoPE（Rotary Position Embedding）</strong>让距离越远的 token 之间的 attention 分数受到轻微衰减。这个特性意味着：SKILL.md 最后一行写的关键规则，如果离模型当前生成点距离很远，获得的注意力天然会被削弱。语义相关性可以在一定程度上对抗距离衰减，但不能完全消除。</p>
+
+<p>这也是 Lost in the Middle 现象的成因之一：研究发现，答案放在长文档的开头和结尾时准确率最高，放在中间时显著下降。开头 token 之所以也能获得高注意力，是三个因素叠加对抗了距离衰减——Attention Sink（初始 token 成为注意力的默认兜底目标）、RLHF 训练让模型学会关注 system prompt、以及训练数据中"开头是关键信息"的统计先验。中间位置没有这些加成，成了注意力低谷。</p>
+
+<p>对 prompt 设计来说：system prompt 的前几行是黄金位置，最近一轮对话的信息权重最高。长对话中 skill 效果会衰减——不是模型"忘了"（信息还在 context 里），而是注意力被更近的内容挤占了。关键规则可以在最近的 context 中简短重复。</p>
+
+<p>关于标题为什么有效——不是"拉高了注意力分数"那么机械。标题是高密度的 token 序列，语义相关时 Q-K 匹配分数天然高，紧邻内容也受益。更重要的是，训练数据中"标题→相关段落"是一个极强的 pattern，帮助模型做了信息分区（segmentation），降低了跨区域干扰。</p>
+
+<div class="sh">FAQ</div>
+
+<div class="fq"><div class="fq-q">attention 是基于语义相似度吗？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>不完全是。不同 head 学到的变换矩阵不同，关注完全不同的维度——语法依存、共指关系、位置模式等。<strong>语义只是众多维度之一。</strong>结构化标题有效正因它同时在多个维度提供信号。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">距离越远注意力越低，为什么开头 token 也能获得高注意力？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>三个因素叠加对抗了距离衰减：<strong>Attention Sink</strong>（初始 token 成为注意力的默认兜底目标——softmax 要求权重加起来等于 1，模型需要一个兜底位置）、<strong>RLHF 训练</strong>（学会对 system prompt 保持较高关注）、<strong>训练数据偏差</strong>（开头通常是关键信息，模型学到了这个先验）。中间位置没有这些加成，成了注意力低谷。</p></div></div></div>
+</section>
+
+<!-- ── CH4 ── -->
+<section class="ch" id="c4">
+<div class="ch-num">Chapter 04</div>
+<h2>训练过程如何塑造行为</h2>
+<p class="lead">架构决定"能做什么"，训练决定"会做什么"。</p>
+
+<p>前三章讲的是 LLM 的"硬件规格"——感知文本（tokenization）、分配注意力（attention）、生成输出（next token prediction）。这些是 transformer 架构决定的，所有基于 transformer 的模型都一样。但同样的架构，GPT-4、Claude、Llama 的行为差异巨大。这些差异来自训练过程。</p>
+
+<div class="sh">三个阶段，三次根本性的改变</div>
+
+<p><strong>阶段一：预训练——"学会语言"。</strong>在几万亿 token 的文本上训练，目标只有一个：预测下一个 token。模型从中学到了三层东西——表层的语言能力（语法、词汇），中层的世界知识（事实被编码在参数中），深层的隐式推理 pattern（因果关系、类比、分类）。但 base model 有一个根本问题：它只会"续写"，不会"回答"。你输入"中国的首都是哪里？"，它可能续写出更多问题而不是回答——因为它不知道你在和它对话，它以为自己在续写一段文本。</p>
+
+<p><strong>阶段二：指令微调——"学会听指令"。</strong>用几万到几十万条精心构造的"指令→回答"配对来训练。这个阶段把"遵循指令"这个 pattern 从众多 pattern 里大幅提权——训练前"续写""忽略""遵循"三种行为都有概率，训练后"遵循"的概率被压倒性地提高。模型还学会了格式遵循（"请用 JSON 输出"→真的输出 JSON）、角色理解和拒绝能力。</p>
+
+<p><strong>阶段三：RLHF——"学会人类偏好"。</strong>这个阶段的学习目标根本不同：不再是预测下一个 token，而是"生成能获得更高奖励分数的输出"。给模型同一个问题生成多个回答，让人类标注员选出更好的，用偏好数据训练奖励模型，再用奖励信号微调 LLM。这能教会模型指令微调教不会的东西——分寸感、风格偏好、在多个"都对但质量不同"的回答中选更好的。因为这些没有"标准答案"可以模仿，只能通过"哪个更好"的比较信号来学习。</p>
+
+<p>三个阶段不是"覆盖"关系，而是叠加。预训练提供底层能力（知识、语言、推理 pattern），没有这一层后面无从建起。指令微调改变行为模式（从续写到回答），但不增加新知识。RLHF 精调行为质量，也不增加知识或新能力，只调整已有能力的表现方式。</p>
+
+<div class="sh">system prompt vs user message</div>
+
+<p>在指令微调和 RLHF 阶段，训练数据有明确的角色划分。system prompt 代表"产品设计者的意图"——模型学到的 pattern 是"system prompt 中的规则在整个对话中持续生效"。user message 代表"用户的具体请求"——有效期是当前这一轮。所以全局规则放 system prompt，具体任务放 user message。</p>
+
+<div class="sh">核心判断框架</div>
+
+<p>当模型表现不好时，判断问题出在哪一层，指向完全不同的解决路径：<strong>知识缺失</strong>（预训练层）→ RAG / knowledge base，prompt 解决不了。<strong>行为偏差</strong>（指令层）→ 更精确的 prompt 和示例。<strong>质量不稳定</strong>（偏好层）→ few-shot 示范期望标准。<strong>能力缺失</strong>（如精确计算）→ 外挂工具。搞错了层级，再怎么优化 prompt 也没用。</p>
+
+<div class="sh">FAQ</div>
+
+<div class="fq"><div class="fq-q">三个阶段的核心差异是数据不同还是训练方式不同？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>两者都不同，但<strong>训练方式差异更关键</strong>。预训练和指令微调都是"模仿"数据（给你看正确答案，学着复制）。RLHF 是"优化"目标函数（没有正确答案，只有相对判断）。前者像抄范文学写作，后者像写完作文老师打分再改进。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">"模型参数"到底是什么？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>几千亿个数字组成的矩阵。训练过程就是反复调整这些数字，使 next token prediction 越来越准。训练后数字固定，所有知识、能力、行为倾向被压缩编码其中。<strong>参数量决定 pattern 空间的分辨率</strong>——小模型只能区分"正式"vs"随意"这种粗粒度 pattern，大模型能区分"资深 PM 分析"vs"初级 PM 分析"vs"产品总监给董事会的汇报"。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">thinking 模型（如 o1、Claude extended thinking）是什么？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>传统 LLM 直接从问题到答案。thinking 模型先生成一段思考过程（thinking tokens），分解问题、尝试路径、自我纠正，再生成最终答案。<strong>thinking tokens 给了模型额外的"计算空间"</strong>——LLM 的所有"思考"都发生在 token 生成过程中，更多 token = 更多计算步骤。这个能力主要通过强化学习训练获得。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">thinking 模型中区分"思考"和"正式回复"的 special token 是谁输出的？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>是模型自己输出的。<code>&lt;|start_thinking|&gt;</code> 等 special token 和普通文字一样是词表成员。训练数据被组织成包含这些标记的格式，模型学会了在合适时机输出它们。工程层面监听这些 token 来做流程控制（如切换 UI 展示）。</p></div></div></div>
+</section>
+
+<!-- ── CH5 ── -->
+<section class="ch" id="c5">
+<div class="ch-num">Chapter 05</div>
+<h2>In-Context Learning：prompt 为什么能"教会"模型做事</h2>
+<p class="lead">没有参数更新，只是多放了几段文本，行为就变了。</p>
+
+<p>先感受这件事的反直觉程度：模型训练完后参数固定，不再更新。你在 prompt 里给几个示例，它就"学会"了一个从没被专门训练过的任务。按传统机器学习理解，没有参数更新就不应该有新能力。</p>
+
+<p>ICL 不是"学习"，而是<strong>"激活"</strong>。模型在预训练阶段已经编码了海量 pattern。few-shot 示例不是在教模型新东西，而是帮它定位到已有的某个 pattern 子集。用第一章的语言来说：few-shot 示例改变了模型的条件概率分布，使其集中到了与示例一致的 pattern 空间中。</p>
+
+<div class="sh">格式比内容更重要</div>
+
+<p>一项反直觉的研究发现：在 few-shot 示例中故意把标签打错，模型的表现只下降了一点点。模型从示例中学到的主要不是"什么内容对应什么标签"，而是"这是什么类型的任务"和"输出格式应该是什么"。这意味着示例的格式一致性比内容的完美覆盖更重要——三个格式完全一致但场景简单的示例，通常比一个格式完美但场景复杂的示例效果更好。</p>
+
+<div class="sh">示例数量的收益曲线</div>
+
+<p><strong>0→1</strong>是跳跃性提升——从零到一的那个示例同时告诉模型任务类型、输入格式、输出格式，信息增量最大。<strong>2→4</strong>是递减提升，主要价值是让格式信号更稳定、帮模型提取共性 pattern 而不是过度模仿单个示例。<strong>超过 4-5 个</strong>基本持平甚至下降——消耗 token 预算，微小的不一致反而引入噪声。大多数场景 2-3 个性价比最高。</p>
+
+<div class="sh">context window 作为"工作记忆"</div>
+
+<p><strong>context window 之于 LLM，就像工作记忆之于人。</strong>人的工作记忆容量有限，但可以通过组织信息来提高有效容量——把零散数字记成有意义的日期。LLM 的 context window 也一样：物理容量固定，但有效容量取决于信息的组织方式。结构化的高密度 prompt 等于做了 chunking。</p>
+
+<p>但有一个重要的局限：人可以<em>主动</em>选择关注什么、忽略什么。LLM 的 attention 是被动的、基于统计相关性的计算，不存在"主动聚焦"。这意味着 LLM 比人更容易被 context 中的噪声干扰——进一步强化了<strong>控制信噪比</strong>的重要性。</p>
+
+<div class="sh">FAQ</div>
+
+<div class="fq"><div class="fq-q">few-shot 示例和"以下是一个例子："这句前导语，对模型分别起什么作用？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p><strong>第一层：</strong>示例内容本身激活了特定 pattern，把概率分布拉向那个区域。在这个层面上，把例子展示出来就有用了。<strong>第二层：</strong>"以下是一个例子："这句话触发了"模仿"的 pattern——训练数据中这种前导语后面跟着示范，之后的输出应与示范高度一致。两层叠加效果更强。格式非常独特时第一层弱但第二层仍有效；格式很常见（如 JSON）时第一层已经很强，前导语的边际价值变小。</p></div></div></div>
+
+<div class="fq"><div class="fq-q">prompt "引导模型走向特定 pattern 空间"到底是什么意思？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>模型预训练时学会了各种输出风格——大众点评风格、美食博主风格、数据分析风格……全部编码在参数里。当你在 prompt 中写"请按以下格式输出"，你把概率分布从"所有风格的混合"缩窄到特定区域。加 few-shot 进一步缩窄。加角色设定再缩窄。<strong>你没有教会模型任何新能力，只是在它已有的能力中做了一次"调台"。</strong>如果训练数据中不存在你想要的输出模式，prompt 就"调不到"这个频道——需要 fine-tuning 或 RAG。</p></div></div></div>
+</section>
+
+<!-- ── MAP ── -->
+<section class="ch" id="map">
+<div class="ch-num">First Principles</div>
+<h2>第一性原理知识地图</h2>
+<p class="lead">所有概念从一个根命题推导而来。</p>
+
+<div class="km-box">
+  <div class="km-root">LLM 只做一件事：预测下一个 token</div>
+
+  <div class="km-row">
+    <div class="km-col">
+      <h4>感知系统 · 它"看到"什么</h4>
+      <ul>
+        <li>tokenization（BPE）</li>
+        <li>中文 token 效率低 → 预算紧张</li>
+        <li>token 边界影响"理解"</li>
+      </ul>
+    </div>
+    <div class="km-col">
+      <h4>检索系统 · 它"参考"什么</h4>
+      <ul>
+        <li>attention（Q-K-V 匹配）</li>
+        <li>多头多维度 → 结构化标题有效</li>
+        <li>RoPE 位置编码 → Lost in the Middle</li>
+      </ul>
+    </div>
+    <div class="km-col">
+      <h4>行为塑造 · 它"倾向"什么</h4>
+      <ul>
+        <li>预训练 → 知识 + 语言</li>
+        <li>指令微调 → 遵循指令</li>
+        <li>RLHF → 人类偏好</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="km-mid">
+    <p>prompt = 在 pattern 空间中精确定位</p>
+    <small>In-Context Learning 的本质</small>
+  </div>
+
+  <div class="km-apps">
+    <div>prompt 设计 → 缩窄 pattern 空间</div>
+    <div>SKILL.md → 最大化信噪比</div>
+    <div>agent 架构 → 补偿模型局限</div>
+  </div>
+
+  <div class="km-end">用最少 token · 在最佳位置 · 以最强信号 → 定位 pattern</div>
+</div>
+</section>
+
+<!-- ── SKILL PRACTICE ── -->
+<section class="ch" id="sk">
+<div class="ch-num">Deep Dive</div>
+<h2>Skill 实战技巧：信噪比与渐进式加载</h2>
+<p class="lead">从 LLM 认知特性推导出的 SKILL.md 设计最佳实践。</p>
+
+<div class="sh">信噪比：一切设计的底层逻辑</div>
+
+<p>前面五章的知识汇聚到实操层面，核心就是一个<strong>信噪比</strong>问题：在有限的 token 预算和有限的注意力资源下，让 context 中尽可能大比例的内容都在把概率分布推向你想要的方向。</p>
+
+<p><strong>信号</strong>是把概率分布推向正确输出方向的内容。<strong>噪声</strong>是对当前决策无帮助甚至干扰的内容。最隐蔽的噪声是"语义相似但指向不同行为"的内容——它会获得高 attention 分数却指向错误方向，比完全无关的噪声危害更大。</p>
+
+<p>提高信噪比有三个方向。<strong>增强信号强度</strong>——"在处理用户需求时应该注意考虑凑单优化的可能性"是模糊的弱信号；"当订单距满减门槛差额 < 20 元，触发凑单流程"是高密度的强信号，每个 token 都指向明确行为。<strong>减少噪声</strong>——渐进式加载的核心就是信噪比优化，高频信息放主文件，低频按需加载；工具返回的 JSON 中无关字段在到达模型前应先过滤。<strong>控制信号位置</strong>——第三章讲过开头和靠近当前生成点的位置注意力最强，核心规则应该放在 SKILL.md 前面，最常触发的指令靠近当前对话。</p>
+
+<div class="sh">why-based 规则不是噪声，而是信号放大器</div>
+
+<p>Anthropic 官方文档明确指出：向模型解释为什么一件事重要，能帮它更好地理解目标并给出更精准的回应。"不要重复推荐，因为用户会觉得系统不了解他"——"因为"后面的内容帮模型匹配到更精确的 pattern 区域，同时提升泛化能力（从"为什么"推导你没有显式列出的相关场景）。区分标准是：<strong>这段解释能否改变模型的行为概率分布？</strong>能 → 信号。不能（如"这条规则是张三在 2024 年 3 月提出的"）→ 噪声。</p>
+
+<div class="sh">渐进式加载：在正确时刻提供正确粒度的信息</div>
+
+<p>为什么不能把一个 skill 的所有信息一次性全塞进 context？不只是 token 预算有限。更根本的原因是：<strong>信息过载导致 pattern 匹配变得分散。</strong>同时存在多个 skill 的详细规则时，模型需要在大量规则中判断"当前应该匹配哪些"，增加了匹配到错误 pattern 的概率。而且不同阶段需要的信息不同——意图识别需要触发条件，执行需要 API 规则，异常处理需要 fallback 策略。一次性全给，意味着每个阶段 70% 以上的信息都是噪声。</p>
+
+<p>渐进式加载的三条原则：<strong>按需加载</strong>——只给当前步骤需要的信息，决定"要不要触发凑单 skill"时只需要触发条件，不需要完整的 API 参数列表。<strong>最相关的信息放在注意力最强的位置</strong>——新加载的 skill 内容应该靠近用户最新消息，不要埋在历史对话中间。<strong>信息密度高、冗余低</strong>——每个多余的 token 都在稀释模型的注意力。</p>
+
+<div class="sh">FAQ</div>
+
+<div class="fq"><div class="fq-q">SKILL.md 做纯路由 + 细节全放 reference，好吗？<span class="arr">+</span></div><div class="fq-a"><div class="fq-ai"><p>不够好，问题不只是多一轮调用的延迟。<strong>路由阶段信息不足</strong>——如果 SKILL.md 只有"场景 A→见 reference/a.md"这种极简描述，模型在判断"当前属于场景 A 还是 B"时依赖的信息太少，容易路由错误。<strong>执行阶段失去全局视角</strong>——读完 reference 后只有当前场景细节，缺乏跨场景的衔接信息。更好的设计是在一个文件里做<strong>分层信息密度</strong>：第一层全局概览和路由信息（~20%），第二层每个场景的关键规则（~50%——做对 80% case 所需），第三层的详细参考和边界情况才拆到 reference。拆分依据不是"信息类型"而是"使用频率"。</p></div></div></div>
+</section>
+
+<!-- ── PAPERS ── -->
+<section class="ch" id="ref">
+<div class="ch-num">References</div>
+<h2>关键论文</h2>
+<p class="lead">按章节对应排列，想深入某个话题时可以加餐。</p>
+
+<div class="sh">第一章 · next token prediction</div>
+<a class="pap" href="https://arxiv.org/abs/1706.03762" target="_blank"><div class="pt">Attention Is All You Need</div><div class="pm">Vaswani et al., 2017 · transformer 架构的原始论文。自回归生成、attention 机制、多头注意力的基础设计都在这里确立。读完第一章和第三章后看，能把直觉理解对应到架构设计。</div></a>
+<a class="pap" href="https://arxiv.org/abs/2005.14165" target="_blank"><div class="pt">Language Models are Few-Shot Learners</div><div class="pm">Brown et al., 2020 · GPT-3 论文。首次大规模展示了"scale 够大时 LLM 表现出涌现能力"，也是 in-context learning 概念的来源。对应第一章的"模式匹配引擎"和第五章的 ICL。</div></a>
+
+<div class="sh">第二章 · tokenization</div>
+<a class="pap" href="https://arxiv.org/abs/1508.07909" target="_blank"><div class="pt">Neural Machine Translation of Rare Words with Subword Units</div><div class="pm">Sennrich et al., 2016 · BPE 算法的原始论文，很短很可读。理解了它就知道为什么中文 token 效率低、为什么 LLM 数不清字母。</div></a>
+
+<div class="sh">第三章 · attention</div>
+<a class="pap" href="https://arxiv.org/abs/2104.09864" target="_blank"><div class="pt">RoFormer: Enhanced Transformer with Rotary Position Embedding</div><div class="pm">Su et al., 2021 · RoPE 位置编码的原始论文。解释了模型怎么知道 token 的顺序，以及为什么距离越远注意力越弱。</div></a>
+<a class="pap" href="https://arxiv.org/abs/2307.03172" target="_blank"><div class="pt">Lost in the Middle: How Language Models Use Long Contexts</div><div class="pm">Liu et al., 2023 · 斯坦福的实验研究，发现信息放在长文档中间时利用率显著下降。直接对应第三章关于信息位置的讨论，也是 SKILL.md "把关键信息放开头"这条实操建议的学术依据。</div></a>
+<a class="pap" href="https://arxiv.org/abs/2309.17453" target="_blank"><div class="pt">Efficient Streaming Language Models with Attention Sinks</div><div class="pm">Xiao et al., 2023 · 发现了 Attention Sink 现象——初始 token 获得异常高的注意力权重。解释了第三章 FAQ 中"为什么开头 token 也能获得高注意力"。</div></a>
+
+<div class="sh">第四章 · 训练过程</div>
+<a class="pap" href="https://arxiv.org/abs/2203.02155" target="_blank"><div class="pt">Training Language Models to Follow Instructions with Human Feedback</div><div class="pm">Ouyang et al., 2022 · InstructGPT 论文，首次系统描述了"预训练 → 指令微调 → RLHF"的完整流程。读完第四章后看，能理解三个阶段各自做了什么、为什么这样设计。</div></a>
+<a class="pap" href="https://arxiv.org/abs/2212.08073" target="_blank"><div class="pt">Constitutional AI: Harmlessness from AI Feedback</div><div class="pm">Bai et al., 2022 · Anthropic 的 RLHF 方法论，Claude 的训练思路来源。展示了如何用 AI 自身的反馈来替代部分人类标注。</div></a>
+<a class="pap" href="https://arxiv.org/abs/2501.12948" target="_blank"><div class="pt">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</div><div class="pm">DeepSeek, 2025 · 详细描述了用强化学习训练 thinking 模型的过程。对应第四章 FAQ 中关于 thinking 模型的讨论。</div></a>
+
+<div class="sh">第五章 · in-context learning</div>
+<a class="pap" href="https://arxiv.org/abs/2202.12837" target="_blank"><div class="pt">Rethinking the Role of Demonstrations: What Makes In-Context Learning Work?</div><div class="pm">Min et al., 2022 · 发现 few-shot 示例中故意打错标签影响很小——证明模型从示例中学到的主要是格式而非映射关系。直接对应第五章"格式比内容更重要"。</div></a>
+</section>
+
+</main>
+
+<button class="tt" id="tt" title="切换主题">☀️</button>
+
+<footer class="ft">
+<p>基于与 Claude 的深度学习对话整理 · 面向 AI agent 产品从业者</p>
+<p>prompt 是人和 LLM 的 interface。要写好 interface，先理解对方的认知特性。</p>
+</footer>
+
+<script>
+// Theme
+const t=document.getElementById('tt'),sv=localStorage.getItem('theme');
+if(sv==='dark'){document.documentElement.setAttribute('data-theme','dark');t.textContent='🌙'}
+t.onclick=()=>{const d=document.documentElement.getAttribute('data-theme')==='dark';document.documentElement[d?'removeAttribute':'setAttribute']('data-theme',d?'':'dark');t.textContent=d?'☀️':'🌙';localStorage.setItem('theme',d?'light':'dark')};
+// FAQ toggle
+document.querySelectorAll('.fq').forEach(q=>q.querySelector('.fq-q').onclick=()=>q.classList.toggle('open'));
+// Nav highlight
+const ss=document.querySelectorAll('.ch'),ns=document.querySelectorAll('.nav a');
+new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const id=e.target.id;ns.forEach(n=>n.classList.toggle('active',n.getAttribute('href')==='#'+id))}}),{rootMargin:'-20% 0px -60% 0px'}).observe&&ss.forEach(s=>new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const id=e.target.id;ns.forEach(n=>n.classList.toggle('active',n.getAttribute('href')==='#'+id))}}),{rootMargin:'-20% 0px -60% 0px'}).observe(s));
+// Smooth scroll
+ns.forEach(n=>n.onclick=e=>{e.preventDefault();document.querySelector(n.getAttribute('href'))?.scrollIntoView({behavior:'smooth',block:'start'})});
+</script>
+</body>
+</html>
